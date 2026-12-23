@@ -17,24 +17,25 @@ This app demonstrates connecting to a **remote D1 database** from local developm
 
 ### Remote Binding Configuration
 
-The key configuration is in `wrangler.jsonc`:
+The key configuration is in `cloudflare.config.ts`:
 
-```jsonc
-"d1_databases": [
-  {
-    "binding": "DATABASE",
-    "database_name": "my-hono-db-test",
-    "database_id": "9a34f1ed-3add-489f-86c5-7b3b225242c9",
-    "remote": true  // <-- This enables remote binding
-  }
-]
+```ts
+env: {
+	DATABASE: bindings.d1({
+		name: "my-hono-db-test",
+		id: "9a34f1ed-3add-489f-86c5-7b3b225242c9",
+		dev: {
+			remote: true, // <-- This enables remote binding
+		},
+	}),
+},
 ```
 
-Setting `"remote": true` tells the Cloudflare Vite plugin to connect to the actual D1 database instead of creating a local SQLite file.
+Setting `dev: { remote: true }` tells `cf dev` and the Cloudflare Vite plugin to connect to the actual D1 database instead of creating a local SQLite file.
 
 ### Vite Plugin Integration
 
-The `@cloudflare/vite-plugin` in `vite.config.ts` reads the wrangler config and provides the D1 binding to your Worker during development:
+The `@cloudflare/vite-plugin` in `vite.config.ts` reads `cloudflare.config.ts` and provides the D1 binding to your Worker during development:
 
 ```ts
 import { cloudflare } from "@cloudflare/vite-plugin";
@@ -75,7 +76,7 @@ Each endpoint queries the D1 database directly, so changes persist across page r
 
 - Node.js 18+
 - A Cloudflare account
-- Wrangler CLI authenticated (`npx wrangler login`)
+- Cloudflare CLI (`cf`) authenticated (`npx cf auth login`)
 
 ### 1. Install Dependencies
 
@@ -86,18 +87,20 @@ npm install
 ### 2. Create a D1 Database
 
 ```bash
-npx wrangler d1 create my-hono-db-test
+npx cf d1 create --name my-hono-db-test
 ```
 
-Copy the returned `database_id` and update `wrangler.jsonc`.
+Copy the returned database ID and update `id` in `cloudflare.config.ts`.
 
 ### 3. Apply the Migration
 
 Apply to the remote database:
 
 ```bash
-npx wrangler d1 execute my-hono-db-test --remote --file=migrations/0001_create_counter.sql
+npx cf d1 migrations apply <DATABASE_ID>
 ```
+
+`cf d1 migrations apply` reads `./migrations` and applies to the remote database by default.
 
 ### 4. Start Development Server
 
@@ -105,37 +108,37 @@ npx wrangler d1 execute my-hono-db-test --remote --file=migrations/0001_create_c
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). The counter will load from and save to your remote D1 database.
+This runs `cf dev`. Open [http://localhost:5173](http://localhost:5173). The counter will load from and save to your remote D1 database.
 
 ## Deployment
 
 ```bash
-npm run build && npm run deploy
+npm run deploy
 ```
+
+This runs `cf deploy`, which builds the project and deploys it.
 
 ## Switching Between Local and Remote
 
-To use a **local** SQLite database instead (for offline development), remove or set `"remote": false` in `wrangler.jsonc`:
+To use a **local** SQLite database instead (for offline development), remove the `dev` option (or set `remote: false`) in `cloudflare.config.ts`:
 
-```jsonc
-"d1_databases": [
-  {
-    "binding": "DATABASE",
-    "database_name": "my-hono-db-test",
-    "database_id": "9a34f1ed-3add-489f-86c5-7b3b225242c9"
-    // No "remote" key = local SQLite
-  }
-]
+```ts
+DATABASE: bindings.d1({
+	name: "my-hono-db-test",
+	id: "9a34f1ed-3add-489f-86c5-7b3b225242c9",
+	// No `dev: { remote: true }` = local SQLite
+}),
 ```
 
 Then apply the migration locally:
 
 ```bash
-npx wrangler d1 execute my-hono-db-test --local --file=migrations/0001_create_counter.sql
+npx cf d1 migrations apply <DATABASE_ID> --local
 ```
 
 ## Resources
 
 - [D1 Remote Bindings Docs](https://developers.cloudflare.com/d1/build-with-d1/local-development/#develop-locally-with-remote-resources)
 - [Cloudflare Vite Plugin](https://developers.cloudflare.com/workers/frameworks/framework-guides/vite/)
+- [Cloudflare CLI (`cf`)](https://developers.cloudflare.com/cf/)
 - [Hono Documentation](https://hono.dev/)
